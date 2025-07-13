@@ -1,9 +1,9 @@
 from django.urls import path
-from . import views
+from .views import GrantLoginView, LogoutView
 
 urlpatterns = [
-    path("glogin/", views.grant_login, name="glogin"),
-    path("logout/", views.logout, name="logout"),
+    path("glogin/", GrantLoginView.as_view(), name="glogin"),
+    path("glogout/", LogoutView.as_view(), name="glogout"),
 ]
 
 

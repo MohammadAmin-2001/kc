@@ -29,7 +29,10 @@ class KeycloakAuthentication(BaseAuthentication):
         return auth_header
 
     def authenticate(self, request):
-        auth = self.get_authorization_header(request=request).split()
+        try :
+            auth = self.get_authorization_header(request=request).split()
+        except AttributeError as e:
+            return None
         
         if not auth or auth[0].lower() != self.keyword.lower():
             return None
@@ -48,7 +51,9 @@ class KeycloakAuthentication(BaseAuthentication):
         except DecodeError as e:
             raise AuthenticationFailed(e)
         
-        group_name = getenv("KC_GROUP_NAME")
+        group_name = getenv("KC_GROUP_NAME",None)
+        if group_name is None:
+            raise AuthenticationFailed(f"You must set group_name for this client. for more info please read doc for install sso service.")
         if not group_name in roles:
             raise AuthenticationFailed(f"Access denied, {group_name} ")
             

@@ -114,7 +114,6 @@ class KeycloakSSO(SSO):
             "response_type": "code",
             "scope": self.scopes,
         }
-        print(query_params)
         if state:
             query_params["state"] = state
 
@@ -145,7 +144,6 @@ class KeycloakSSO(SSO):
         headers = {"Authorization": f"Bearer {access_token}"}
         response = requests.get(self.userinfo_endpoint, headers=headers)
         response.raise_for_status()
-        print(response.json())
         return response.json()
 
     def logout(self, refresh_token:str) -> str:
