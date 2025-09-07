@@ -6,6 +6,7 @@ from sso.utils.base import KeycloakSSO  # Your KeycloakSSO instance
 from django.utils.translation import gettext_lazy as _
 import requests
 from os import getenv
+from .models import SSO_Profile 
 
 keycloak  = KeycloakSSO()
 
@@ -62,12 +63,26 @@ class KeycloakAuthentication(BaseAuthentication):
         except requests.HTTPError:
             raise AuthenticationFailed("Invalid or expired token")
 
-        username = user_info.get("preferred_username")
-        if not username:
-            raise AuthenticationFailed("User info incomplete")
+        username = user_info.get("preferred_username", None)
+        kc_sub = user_info.get("sub", None)
+        
+        if not (username or kc_sub):
+            raise AuthenticationFailed("Incomplete user info from SSO.")
         
         User = self.get_model()
-        # Lookup or create user
-        user = User.objects.get(username=username)
+        # Try to find or create the user
+        try:
+            user = SSO_Profile.objects.get(sso_id=kc_sub).user
+        except SSO_Profile.DoesNotExist:
+            try:
+                user = User.objects.get(username=username)
+                user.set_unusable_password()
+                user.save()
+                SSO_Profile.objects.create(sso_id=kc_sub, username=username, user=user)
+            except User.DoesNotExist:
+                user = User(username=username)
+                user.set_unusable_password()
+                user.save()
+                SSO_Profile.objects.create(sso_id=kc_sub, username=username, user=user)
 
         return (user,None)
