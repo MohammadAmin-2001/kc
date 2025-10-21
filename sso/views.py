@@ -3,8 +3,10 @@ from rest_framework import status
 from requests.exceptions import HTTPError
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from jwt.exceptions import ExpiredSignatureError, DecodeError
 from django.contrib.auth import get_user_model
 from .models import SSO_Profile
+from sso.utils.base import KeycloakSSO  # Your KeycloakSSO instance
 from os import getenv
 
 # Import your SSO/KeycloakSSO classes.
@@ -95,4 +97,29 @@ class LogoutView(APIView):
             return Response(
                 {"error": f"Logout failed: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+            
+class InfoView(APIView):
+    permission_classes = [IsAuthenticated]
+    keycloak  = KeycloakSSO()
+
+    def get(self, request):
+        access_token = request.auth
+
+        try:
+            groups = keycloak.decode_token(token=access_token, expected_audience="account")
+            data = groups[0] if groups else []
+            return Response(
+                {"error": f"group: {data}"},
+                status=status.HTTP_200_OK
+            )
+        except ExpiredSignatureError as e:
+            return Response(
+                {"error": f"Keycloak Info error: {str(e)}"},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
+        except DecodeError as e:
+            return Response(
+                {"error": f"Keycloak Info error: {str(e)}"},
+                status=status.HTTP_502_BAD_GATEWAY
             )

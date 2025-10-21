@@ -1,11 +1,9 @@
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from jwt.exceptions import ExpiredSignatureError, DecodeError
 from django.contrib.auth import get_user_model
 from sso.utils.base import KeycloakSSO  # Your KeycloakSSO instance
 from django.utils.translation import gettext_lazy as _
 import requests
-from os import getenv
 from .models import SSO_Profile 
 
 keycloak  = KeycloakSSO()
@@ -45,19 +43,7 @@ class KeycloakAuthentication(BaseAuthentication):
             msg = _('Invalid token header. Token string should not contain spaces.')
             raise AuthenticationFailed(msg)
         token = auth[1]
-        try:
-            roles = keycloak.decode_token(token=token, expected_audience="account")
-        except ExpiredSignatureError as e:
-               raise AuthenticationFailed(e)
-        except DecodeError as e:
-            raise AuthenticationFailed(e)
         
-        group_name = getenv("KC_GROUP_NAME",None)
-        if group_name is None:
-            raise AuthenticationFailed(f"You must set group_name for this client. for more info please read doc for install sso service.")
-        if not group_name in roles:
-            raise AuthenticationFailed(f"Access denied, {group_name} ")
-            
         try:
             user_info = keycloak.get_user_info(token)
         except requests.HTTPError:
@@ -85,4 +71,4 @@ class KeycloakAuthentication(BaseAuthentication):
                 user.save()
                 SSO_Profile.objects.create(sso_id=kc_sub, username=username, user=user)
 
-        return (user,None)
+        return (user,token)

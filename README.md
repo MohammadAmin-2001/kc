@@ -120,25 +120,13 @@ flowchart TD
     CheckHeader -- Yes --> TokenParts["Split Authorization header"]
     TokenParts --> CheckTokenFormat{"Is token format valid?"}
     CheckTokenFormat -- No --> Error401A[["Raise 401: Invalid token format"]]
-    CheckTokenFormat -- Yes --> GetJWKS["Call cert_endpoint to get JWKS keys(*2)"]
-    GetJWKS --> ParseHeader["Parse token header to get 'kid'"]
-    ParseHeader --> FindKey["Find matching key in JWKS with kid, use=sig, alg=RS256"]
-    FindKey --> BuildPublicKey["Build RSA public key from JWK"]
-    BuildPublicKey --> DecodeJWT["Decode JWT using public key"]
-    DecodeJWT --> DecodeResult{"Was decoding successful?"}
-    DecodeResult -- Error --> Error401B[["Raise 401: Token expired or invalid"]]
-    DecodeResult -- Success --> ExtractRoles["Extract 'groups' from JWT(*3)"]
-    ExtractRoles --> CheckGroupName{"KC_GROUP_NAME defined?"}
-    CheckGroupName -- No --> Error401C[["Raise 401: Missing group name config"]]
-    CheckGroupName -- Yes --> CheckGroupAccess{"Group exists in token groups?"}
-    CheckGroupAccess -- No --> Error401D[["Raise 401: Access denied by group"]]
-    CheckGroupAccess -- Yes --> GetUserInfo["Call get_user_info with token(*4)"]
+    CheckTokenFormat -- Yes --> GetUserInfo["Call get_user_info with token(*4)"]
     GetUserInfo --> CheckUserInfo{"User info includes username?"}
     CheckUserInfo -- No --> Error401E[["Raise 401: Incomplete user info"]]
     CheckUserInfo -- Yes -->  UserInfo{"User record is exist?"}
     UserInfo -- Yes --> LookupUser[("Get User from DB by username")]
     UserInfo -- No  -->  CreateUser["Create user and profile"]
-    LookupUser --> ReturnUser[["Return user object"]]
+    LookupUser --> ReturnUser[["Return user object and Token"]]
     CreateUser --> ReturnUser
     ReturnUser --> End(["End"])
     ReturnNone1 --> End
@@ -161,55 +149,6 @@ Header
     "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."
 } 
 ```
-***2** :
-```json
-Response
-{
-  "keys": [
-    {
-      "kid": "abc123",
-      "kty": "RSA",
-      "alg": "RS256",
-      "use": "sig",
-      "n": "0vx7...5Kk",  // modulus (base64url)
-      "e": "AQAB"         // exponent (usually AQAB = 65537)
-    }
-  ]
-}      
-```
-***3** :
-```json
-decoded token
-{
-  "sub": "dcd83b2a-1954-41b2-b653-7919b5253907",
-  "preferred_username": "admin",
-  "email": "admin@example.com",
-  "groups": ["harf"]
-}
-      
-```
-***4** :
-```json
-Request
-{   
-    empty
-}       
-```
-```json
-Header
-{
-    "Authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."
-}       
-```
-```json
-Response
-{
-  "sub": "12345678-abcd-efgh-ijkl-1234567890ab",
-  "preferred_username": "admin",
-  "email": "admin@example.com",
-}
-```
-
 ## Logout
 ```mermaid
 flowchart TD
