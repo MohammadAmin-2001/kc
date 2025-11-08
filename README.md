@@ -1,3 +1,818 @@
+# Clinet
+---
+
+## 🚀 Initialization
+
+```python
+from kc.authentication.clients import KeycloakAuthClient
+from kc.config import KeycloakConfig
+
+# Method 1: Default config
+client = KeycloakAuthClient()
+
+# Method 2: Custom config
+config = KeycloakConfig()
+client = KeycloakAuthClient(config)
+```
+
+### Constructor
+
+```python
+KeycloakAuthClient(config: Optional[KeycloakConfig] = None)
+```
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `config` | `KeycloakConfig` | No | Configuration object. If None, uses default |
+
+---
+
+## 📚 Methods
+
+### 1. direct_login()
+
+Login user with username and password (Resource Owner Password Credentials grant).
+
+```python
+tokens = client.direct_login(
+    username="john.doe",
+    password="SecurePass123!"
+)
+```
+
+#### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `username` | `str` | **Yes** | User's username |
+| `password` | `str` | **Yes** | User's password |
+
+#### Returns
+
+**Type:** `Dict`
+
+```python
+{
+    "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "expires_in": 300,
+    "refresh_expires_in": 1800,
+    "token_type": "Bearer",
+    "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "scope": "openid email profile"
+}
+```
+
+#### Raises
+
+- `KeycloakAuthenticationError` - Invalid credentials
+- `KeycloakConnectionError` - Connection to Keycloak failed
+
+#### Example
+
+```python
+try:
+    tokens = client.direct_login("john.doe", "MyPassword123!")
+    print(f"Access Token: {tokens['access_token'][:20]}...")
+    print(f"Expires in: {tokens['expires_in']} seconds")
+except KeycloakAuthenticationError:
+    print("Invalid username or password")
+except KeycloakConnectionError:
+    print("Cannot connect to Keycloak server")
+```
+
+---
+
+### 2. get_user_info()
+
+Fetch user information using access token.
+
+```python
+user_info = client.get_user_info("eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...")
+```
+
+#### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `access_token` | `str` | **Yes** | Valid access token from login |
+
+#### Returns
+
+**Type:** `Dict`
+
+```python
+{
+    "sub": "f7a8b9c0-1234-5678-90ab-cdef12345678",
+    "preferred_username": "john.doe",
+    "email": "john@example.com",
+    "email_verified": True,
+    "given_name": "John",
+    "family_name": "Doe",
+    "name": "John Doe"
+}
+```
+
+#### Raises
+
+- `KeycloakAuthenticationError` - Invalid or expired token
+- `KeycloakConnectionError` - Connection failed
+
+#### Example
+
+```python
+access_token = tokens['access_token']
+user_info = client.get_user_info(access_token)
+
+print(f"User ID: {user_info['sub']}")
+print(f"Username: {user_info['preferred_username']}")
+print(f"Email: {user_info['email']}")
+print(f"Name: {user_info['given_name']} {user_info['family_name']}")
+```
+
+---
+
+### 3. refresh_token()
+
+Get new access token using refresh token.
+
+```python
+new_tokens = client.refresh_token("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...")
+```
+
+#### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `refresh_token` | `str` | **Yes** | Valid refresh token |
+
+#### Returns
+
+**Type:** `Dict` - New tokens (same structure as `direct_login()`)
+
+#### Raises
+
+- `KeycloakAuthenticationError` - Refresh token expired or invalid
+- `KeycloakConnectionError` - Connection failed
+
+#### Example
+
+```python
+try:
+    new_tokens = client.refresh_token(old_refresh_token)
+    access_token = new_tokens['access_token']
+    refresh_token = new_tokens['refresh_token']
+    print("Token refreshed successfully")
+except KeycloakAuthenticationError:
+    print("Refresh token expired - user must login again")
+```
+
+---
+
+### 4. logout()
+
+Logout user by invalidating refresh token.
+
+```python
+client.logout("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...")
+```
+
+#### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `refresh_token` | `str` | **Yes** | Refresh token to invalidate |
+
+#### Returns
+
+**Type:** `None`
+
+#### Raises
+
+- `KeycloakAuthenticationError` - Logout failed
+- `KeycloakConnectionError` - Connection failed
+
+#### Example
+
+```python
+try:
+    client.logout(refresh_token)
+    print("User logged out successfully")
+except KeycloakAuthenticationError as e:
+    print(f"Logout failed: {str(e)}")
+```
+
+---
+
+### 5. get_authorization_url()
+
+Build OAuth2 authorization URL for authorization code flow.
+
+```python
+auth_url = client.get_authorization_url(
+    redirect_uri="http://localhost:8000/callback",
+    state="random-state-123",
+    scope="openid email profile"
+)
+```
+
+#### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `redirect_uri` | `str` | **Yes** | Callback URL after authentication |
+| `state` | `str` | No | State parameter for CSRF protection |
+| `scope` | `str` | No | Custom scopes (uses default if not provided) |
+
+#### Returns
+
+**Type:** `str` - Complete authorization URL
+
+**Example:**
+```
+http://localhost:18086/realms/roshan/protocol/openid-connect/auth?client_id=test_client&redirect_uri=http%3A%2F%2Flocalhost%3A8000%2Fcallback&response_type=code&scope=openid+email+profile&state=random-state-123
+```
+
+#### Example
+
+```python
+# Redirect user to this URL
+auth_url = client.get_authorization_url(
+    redirect_uri="http://localhost:8000/callback",
+    state="csrf-protection-token"
+)
+
+# In Django view
+from django.shortcuts import redirect
+return redirect(auth_url)
+```
+
+---
+
+### 6. exchange_code_for_token()
+
+Exchange authorization code for tokens (OAuth2 authorization code flow).
+
+```python
+tokens = client.exchange_code_for_token(
+    code="auth_code_from_callback",
+    redirect_uri="http://localhost:8000/callback"
+)
+```
+
+#### Parameters
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `code` | `str` | **Yes** | Authorization code from callback |
+| `redirect_uri` | `str` | **Yes** | Same redirect URI used in authorization |
+
+#### Returns
+
+**Type:** `Dict` - Tokens (same structure as `direct_login()`)
+
+#### Raises
+
+- `KeycloakAuthenticationError` - Code exchange failed
+- `KeycloakConnectionError` - Connection failed
+
+#### Example
+
+```python
+# In your callback view
+def callback(request):
+    code = request.GET.get('code')
+    
+    try:
+        tokens = client.exchange_code_for_token(
+            code=code,
+            redirect_uri="http://localhost:8000/callback"
+        )
+        # Save tokens to session
+        request.session['access_token'] = tokens['access_token']
+        return redirect('dashboard')
+    except KeycloakAuthenticationError:
+        return redirect('login')
+```
+
+---
+
+### 7. decode_token()
+
+Decode and validate JWT token.
+
+```python
+payload = client.decode_token(
+    token="eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+    expected_audience="account",
+    verify=True
+)
+```
+
+#### Parameters
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `token` | `str` | **Yes** | - | JWT token to decode |
+| `expected_audience` | `str` | No | `"account"` | Expected audience claim |
+| `verify` | `bool` | No | `True` | Verify signature and claims |
+
+#### Returns
+
+**Type:** `Dict` - Decoded token payload
+
+```python
+{
+    "sub": "user-id-123",
+    "preferred_username": "john.doe",
+    "email": "john@example.com",
+    "iat": 1640000000,
+    "exp": 1640000300,
+    "aud": "account",
+    "iss": "http://localhost:18086/realms/roshan"
+}
+```
+
+#### Raises
+
+- `KeycloakAuthenticationError` - Invalid token or validation failed
+- `KeycloakConnectionError` - Failed to fetch public keys
+
+#### Example
+
+```python
+# Decode without verification (not recommended)
+payload = client.decode_token(token, verify=False)
+
+# Decode with verification (recommended)
+try:
+    payload = client.decode_token(token, verify=True)
+    print(f"Token valid for user: {payload['preferred_username']}")
+    print(f"Expires at: {payload['exp']}")
+except KeycloakAuthenticationError:
+    print("Invalid or expired token")
+```
+
+---
+
+## 📦 Response Objects
+
+### Token Response
+
+```python
+{
+    "access_token": str,      # JWT access token (use for API calls)
+    "refresh_token": str,     # Refresh token (use to get new access token)
+    "expires_in": int,        # Access token lifetime in seconds (e.g., 300)
+    "refresh_expires_in": int,# Refresh token lifetime in seconds (e.g., 1800)
+    "token_type": str,        # Always "Bearer"
+    "id_token": str,          # OpenID Connect ID token (optional)
+    "scope": str              # Granted scopes
+}
+```
+
+### User Info Response
+
+```python
+{
+    "sub": str,                    # User ID (UUID) - unique identifier
+    "preferred_username": str,     # Username
+    "email": str,                  # Email address
+    "email_verified": bool,        # Is email verified
+    "given_name": str,             # First name
+    "family_name": str,            # Last name
+    "name": str                    # Full name
+}
+```
+
+---
+## 👤 User Operations
+
+### 1️⃣ create_user()
+
+**Create a new user in Keycloak**
+
+```python
+user_id = admin.create_user(
+    username="john.doe",
+    password="TempPass123!",
+    email="john@example.com",
+    first_name="John",
+    last_name="Doe",
+    enabled=True,
+    email_verified=False,
+    temporary_password=False
+)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `username` | str | ✅ Yes | - | Unique username |
+| `password` | str | ✅ Yes | - | Initial password |
+| `email` | str | No | `{username}@gmail.com` | Email address |
+| `first_name` | str | No | `{username}_firstName` | First name |
+| `last_name` | str | No | `{username}_lastname` | Last name |
+| `enabled` | bool | No | `True` | User account enabled |
+| `email_verified` | bool | No | `False` | Email verified status |
+| `temporary_password` | bool | No | `False` | Force password change on login |
+
+**Returns:** User ID (UUID string)
+
+**Raises:** `KeycloakAdminError`
+
+---
+
+### 2️⃣ get_user()
+
+**Get user by ID**
+
+```python
+user = admin.get_user("a1b2c3d4-e5f6-7890-...")
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `user_id` | str | ✅ Yes | User ID (UUID) |
+
+**Returns:** User dict
+
+```python
+{
+    "id": "uuid",
+    "username": "john.doe",
+    "email": "john@example.com",
+    "firstName": "John",
+    "lastName": "Doe",
+    "enabled": True,
+    "emailVerified": False
+}
+```
+
+**Raises:** `KeycloakUserNotFoundError`
+
+---
+
+### 3️⃣ get_user_by_username()
+
+**Get user by username**
+
+```python
+# Get full user object
+user = admin.get_user_by_username("john.doe")
+
+# Get only user ID
+user_id = admin.get_user_by_username("john.doe", get_id=True)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `username` | str | ✅ Yes | - | Username to search |
+| `get_id` | bool | No | `False` | Return only ID if True |
+
+**Returns:** 
+- If `get_id=False`: User dict or `None`
+- If `get_id=True`: User ID string or `None`
+
+---
+
+### 4️⃣ list_users()
+
+**List users with pagination**
+
+```python
+# Get first 50 users
+users = admin.list_users(first=0, max=50)
+
+# Search users
+users = admin.list_users(search="john")
+
+# Get next page
+users = admin.list_users(first=50, max=50)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `first` | int | No | `0` | First result (offset) |
+| `max` | int | No | `100` | Max results per page |
+| `search` | str | No | `None` | Search username/email/name |
+
+**Returns:** `List[Dict]` - List of users
+
+---
+
+### 5️⃣ delete_user()
+
+**Permanently delete user**
+
+```python
+admin.delete_user("user-id-here")
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `user_id` | str | ✅ Yes | User ID to delete |
+
+**Returns:** `None`
+
+**⚠️ WARNING:** Cannot be undone!
+
+---
+
+### 6️⃣ set_user_password()
+
+**Set or reset user password**
+
+```python
+# Permanent password
+admin.set_user_password(user_id, "NewPass123!", temporary=False)
+
+# Temporary password (must change on login)
+admin.set_user_password(user_id, "TempPass123!", temporary=True)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `user_id` | str | ✅ Yes | - | User ID |
+| `password` | str | ✅ Yes | - | New password |
+| `temporary` | bool | No | `False` | Force change on login |
+
+**Returns:** `None`
+
+---
+
+### 7️⃣ count_users()
+
+**Get total user count**
+
+```python
+total = admin.count_users()
+print(f"Total users: {total}")
+```
+
+**Returns:** `int` - Total users in realm
+
+---
+
+## 👥 Group Operations
+
+### 1️⃣ create_group()
+
+**Create a new group**
+
+```python
+# Top-level group
+group_id = admin.create_group("Developers")
+
+# Subgroup
+subgroup_id = admin.create_group("Backend", parent_id=group_id)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `name` | str | ✅ Yes | - | Group name |
+| `parent_id` | str | No | `None` | Parent group ID |
+
+**Returns:** Group ID (UUID string)
+
+---
+
+### 2️⃣ get_group()
+
+**Get group by ID**
+
+```python
+group = admin.get_group("group-id-here")
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `group_id` | str | ✅ Yes | Group ID |
+
+**Returns:** Group dict
+
+```python
+{
+    "id": "uuid",
+    "name": "Developers",
+    "path": "/Developers",
+    "subGroups": [...]
+}
+```
+
+---
+
+### 3️⃣ get_group_by_name()
+
+**Get group by name**
+
+```python
+group = admin.get_group_by_name("Developers")
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `name` | str | ✅ Yes | - | Group name |
+| `parent_id` | str | No | `None` | Search within parent |
+
+**Returns:** Group dict or `None`
+
+---
+
+### 4️⃣ list_groups()
+
+**List all groups**
+
+```python
+groups = admin.list_groups(first=0, max=100, search=None)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `first` | int | No | `0` | First result index |
+| `max` | int | No | `100` | Max results |
+| `search` | str | No | `None` | Search string |
+
+**Returns:** `List[Dict]` - List of groups (includes subgroups)
+
+---
+
+### 5️⃣ delete_group()
+
+**Delete group permanently**
+
+```python
+admin.delete_group("group-id-here")
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `group_id` | str | ✅ Yes | Group ID to delete |
+
+**Returns:** `None`
+
+**⚠️ WARNING:** Also deletes all subgroups!
+
+---
+
+### 6️⃣ count_groups()
+
+**Get total group count**
+
+```python
+total = admin.count_groups()
+```
+
+**Returns:** `int` - Total groups
+
+---
+
+## 🔗 User-Group Operations
+
+### 1️⃣ add_user_to_group()
+
+**Add user to group**
+
+```python
+admin.add_user_to_group(user_id, group_id)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `user_id` | str | ✅ Yes | User ID |
+| `group_id` | str | ✅ Yes | Group ID |
+
+**Returns:** `None`
+
+---
+
+### 2️⃣ remove_user_from_group()
+
+**Remove user from group**
+
+```python
+admin.remove_user_from_group(user_id, group_id)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `user_id` | str | ✅ Yes | User ID |
+| `group_id` | str | ✅ Yes | Group ID |
+
+**Returns:** `None`
+
+---
+
+### 3️⃣ get_user_groups()
+
+**Get all groups user belongs to**
+
+```python
+groups = admin.get_user_groups(user_id)
+for group in groups:
+    print(group['name'])
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `user_id` | str | ✅ Yes | User ID |
+
+**Returns:** `List[Dict]` - List of groups
+
+---
+
+### 4️⃣ get_group_members()
+
+**Get all users in group**
+
+```python
+members = admin.get_group_members(group_id, first=0, max=100)
+for member in members:
+    print(member['username'])
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `group_id` | str | ✅ Yes | - | Group ID |
+| `first` | int | No | `0` | First result index |
+| `max` | int | No | `100` | Max results |
+
+**Returns:** `List[Dict]` - List of users
+
+---
+
+## 📂 Subgroup Operations
+
+### 1️⃣ get_subgroups()
+
+**Get subgroups of parent**
+
+```python
+subgroups = admin.get_subgroups("parent-group-id")
+```
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `parent_group_id` | str | ✅ Yes | Parent group ID |
+
+**Returns:** `List[Dict]` - List of subgroups
+
+---
+
+### 2️⃣ create_subgroup()
+
+**Create subgroup under parent**
+
+```python
+subgroup_id = admin.create_subgroup(
+    parent_group_id="parent-id",
+    name="Frontend",
+    attributes={"level": "team"}
+)
+```
+
+**Parameters:**
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `parent_group_id` | str | ✅ Yes | - | Parent group ID |
+| `name` | str | ✅ Yes | - | Subgroup name |
+| `attributes` | Dict | No | `None` | Custom attributes |
+
+**Returns:** Subgroup ID
+
+---
 # Keycloak SSO Flow
 
 This project implements SSO login using **Keycloak**. Below are the diagrams that outline the internal flow of login, authentication, logout, and token-based interaction.
