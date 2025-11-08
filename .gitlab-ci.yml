@@ -1,0 +1,38 @@
+stages:
+  - build
+  - publish
+
+image: docker-proxy.roshan-ai.ir/python:3.10-slim-bullseye
+
+
+build-package:
+  stage: build
+  tags: 
+    - k8s
+  script:
+    - apt-get update && apt-get install -y build-essential
+    - pip install --upgrade pip build
+    - python3 -m build
+  artifacts:
+    paths:
+      - dist/
+    exclude:
+      - "*.tar.gz"
+    when: on_success
+    expire_in: 1 hour
+
+publish-package:
+  stage: publish
+  tags: 
+    - k8s
+  only:
+    - main
+  needs:
+    - job: build-package
+      artifacts: true
+  variables:
+    TWINE_NON_INTERACTIVE: "1"
+  before_script:
+    - pip install --upgrade twine
+  script:
+    - twine upload --repository-url "$NEXUS_URL" --username "$NEXUS_USER" --password "$NEXUS_PASS" --skip-existing dist/*.whl
