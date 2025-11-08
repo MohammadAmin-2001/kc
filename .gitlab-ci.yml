@@ -35,4 +35,4 @@ publish-package:
   before_script:
     - pip install --upgrade twine
   script:
-    - twine upload --repository-url "$NEXUS_URL" --username "$NEXUS_USER" --password "$NEXUS_PASS" --skip-existing dist/*.whl
+    - twine upload --repository-url "$NEXUS_URL" --username "$NEXUS_USER" --password "$NEXUS_PASS" dist/*.whl
