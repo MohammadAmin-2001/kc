@@ -149,6 +149,7 @@ class LogoutView(APIView):
         refresh_token = serializer.validated_data['refresh_token']
 
         try:
+            keycloak = get_keycloak_client()
             keycloak.logout(refresh_token=refresh_token)
             logger.info(f"User {request.user.username} logged out successfully")
             return Response(
@@ -195,6 +196,7 @@ class RefreshTokenView(APIView):
         refresh_token = serializer.validated_data['refresh_token']
 
         try:
+            keycloak = get_keycloak_client()
             result = keycloak.refresh_token(refresh_token=refresh_token)
             logger.info("Access token renewed successfully")
             return Response(result, status=status.HTTP_200_OK)
