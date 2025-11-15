@@ -46,7 +46,7 @@ class KeycloakAdminClient:
                 realm_name=self.config.REALM,
                 user_realm_name=self.config.ADMIN_REALM, 
                 client_id=self.config.ADMIN_CLIENT_ID,
-                verify=config.VERIFY_CONNECTION
+                verify=self.config.VERIFY_CONNECTION
             )
             
             logger.info(f"Initialized KeycloakAdminClient for realm: {self.config.REALM}")
