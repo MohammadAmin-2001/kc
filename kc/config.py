@@ -136,7 +136,7 @@ class KeycloakConfig:
     
     # Verify Connection
     @property
-    def VERIFY_CONNECTION(self) -> int:
+    def VERIFY_CONNECTION(self) -> bool:
         """HTTP verify request"""
         return getattr(
             settings,
