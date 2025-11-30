@@ -156,7 +156,7 @@ class KeycloakAdminBackend(BaseBackend):
     Django authentication backend class for authentication admin panel 
     
     AUTHENTICATION_BACKENDS = [
-    'kc.path.to.KeycloakAdminBackend',
+    'kc.authentication.backends.KeycloakAdminBackend',
     'django.contrib.auth.backends.ModelBackend',
 ]
     """
