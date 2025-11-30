@@ -12,9 +12,13 @@ from .serializers import (
     LoginSerializer,
     LogoutSerializer,
     RefreshTokenSerializer,
+    CheckOTPResponseSerializer,
+    CheckOTPSerializer
+    
 )
 from kc.authentication.services import UserAuthService
 from kc.authentication.clients import KeycloakAuthClient
+from kc.administrator.clients import KeycloakAdminClient
 from .config import KeycloakConfig
 from .exceptions import KeycloakAuthenticationError, KeycloakConnectionError
 
@@ -29,12 +33,19 @@ def get_keycloak_client():
     config = KeycloakConfig()
     return KeycloakAuthClient(config)
 
+
+@lru_cache(maxsize=1)
+def get_keycloak_admin_client():
+    """Get or create Keycloak admin client instance (singleton)"""
+    config = KeycloakConfig()
+    return KeycloakAdminClient(config)
+
 class LoginView(APIView):
     """
     User login endpoint using Keycloak direct grant.
     
     POST /glogin/
-    Body: {"username": "user", "password": "pass"}
+    Body: {"username": "user", "password": "pass", otp_code:"12344"(optional)}
     Returns: Keycloak tokens (access_token, refresh_token, etc.)
     """
     permission_classes = [AllowAny]
@@ -50,16 +61,16 @@ class LoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        username = serializer.validated_data['username']
-        password = serializer.validated_data['password']
+   
+        username = serializer.validated_data.get('username')
+        password = serializer.validated_data.get('password')
+        otp_code = serializer.validated_data.get('otp_code',None)
         
         keycloak = get_keycloak_client()
-        
-        # Attempt Keycloak login
         try:
-            tokens = keycloak.direct_login(username=username, password=password)
+            # Attempt Keycloak login
+            tokens = keycloak.direct_login(username=username, password=password,totp=otp_code)
             access_token = tokens.get("access_token")
-            
             if not access_token:
                 logger.error("Access token not received from Keycloak")
                 return Response(
@@ -212,5 +223,66 @@ class RefreshTokenView(APIView):
             logger.exception(f"Token refresh failed: {str(e)}")
             return Response(
                 {"error": "Token refresh failed."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+            
+
+
+class CheckOTPView(APIView):
+    """
+    Check if user has OTP/2FA enabled before login.
+    
+    POST /check-otp/
+    Body: {"username": "user"}
+    Returns: {"username": "user", "has_otp": true/false}
+    """
+    permission_classes = [AllowAny]
+    serializer_class = CheckOTPSerializer
+    
+    def post(self, request):
+        """Check if user has OTP enabled in Keycloak"""
+        # Validate input
+        serializer = self.serializer_class(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                serializer.errors,
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        username = serializer.validated_data.get('username')
+        has_otp = False
+        
+        try:
+            # Get Keycloak admin client
+            admin_client = get_keycloak_admin_client()
+            
+            # Get user ID from Keycloak by username
+            user_id = admin_client.get_user_by_username(username, get_id=True)
+            
+            if user_id:
+                # Check if user has OTP configured in Keycloak
+                has_otp = admin_client.user_has_otp_configured(user_id)
+                logger.info(f"OTP check for {username} (ID: {user_id}): has_otp={has_otp}")
+                
+            else:
+                logger.warning(f"User {username} not found in Keycloak")
+            
+            response_data = {
+                "username": username,
+                "has_otp": has_otp
+            }
+            
+            response_serializer = CheckOTPResponseSerializer(data=response_data)
+            response_serializer.is_valid(raise_exception=True)
+            
+            return Response(
+                response_serializer.validated_data,
+                status=status.HTTP_200_OK
+            )
+            
+        except Exception as e:
+            logger.exception(f"Error checking OTP status for {username}: {str(e)}")
+            return Response(
+                {"error": "Failed to check OTP status."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

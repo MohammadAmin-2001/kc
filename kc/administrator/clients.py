@@ -46,7 +46,7 @@ class KeycloakAdminClient:
                 realm_name=self.config.REALM,
                 user_realm_name=self.config.ADMIN_REALM, 
                 client_id=self.config.ADMIN_CLIENT_ID,
-                verify=config.VERIFY_CONNECTION
+                verify=self.config.VERIFY_CONNECTION
             )
             
             logger.info(f"Initialized KeycloakAdminClient for realm: {self.config.REALM}")
@@ -492,3 +492,36 @@ class KeycloakAdminClient:
             return count
         except Exception as e:
             raise KeycloakAdminError(f"Failed to count groups: {str(e)}")
+    
+    def user_has_otp_configured(self, user_id: str) -> bool:
+        """
+        Check if a user has OTP/2FA configured in Keycloak.
+        
+        Args:
+            user_id: User ID (UUID)
+            
+        Returns:
+            True if user has OTP configured, False otherwise
+            
+        Example:
+            has_otp = client.user_has_otp_configured(user_id)
+            if has_otp:
+                print("User has OTP enabled")
+        """
+        try:
+            # Get user's credentials
+            credentials = self.keycloak_admin.get_credentials(user_id)
+            
+            # Check if user has OTP credential configured
+            for credential in credentials:
+                if credential.get('type') == 'otp':
+                    logger.debug(f"User {user_id} has OTP configured")
+                    return True
+            
+            logger.debug(f"User {user_id} does NOT have OTP configured")
+            return False
+            
+        except Exception as e:
+            logger.error(f"Failed to check OTP status for user {user_id}: {str(e)}")
+            # Default to False if we can't determine
+            return False
