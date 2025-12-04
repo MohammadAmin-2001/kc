@@ -1,6 +1,5 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
-from django.contrib.auth import authenticate
 
 class AdminAuthenticationWithOTPForm(AuthenticationForm):
     otp_code = forms.CharField(

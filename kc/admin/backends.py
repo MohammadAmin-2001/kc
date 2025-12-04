@@ -42,7 +42,7 @@ class KeycloakAdminBackend(BaseBackend):
             return None
 
         try:
-            tokens = kc.direct_login(username=username, password=password)
+            tokens = kc.direct_login(username=username, password=password, totp=otp_code)
         except Exception as exc:
             logger.warning("Keycloak direct_login failed for %s: %s", username, exc)
             return None
