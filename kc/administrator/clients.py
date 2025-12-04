@@ -48,12 +48,13 @@ class KeycloakAdminClient:
                 client_id=self.config.ADMIN_CLIENT_ID,
                 verify=self.config.VERIFY_CONNECTION
             )
-            
+            _ = self.keycloak_admin.get_server_info()
+                
             logger.info(f"Initialized KeycloakAdminClient for realm: {self.config.REALM}")
             
         except Exception as e:
             logger.error(f"Failed to initialize Keycloak admin client: {str(e)}")
-            raise KeycloakConnectionError(f"Failed to connect to Keycloak: {str(e)}")
+            raise KeycloakConnectionError(f"Failed to connect to admin keycloak: {str(e)}")
     
     # ==================== USER CRUD ====================
     

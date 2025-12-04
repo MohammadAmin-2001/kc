@@ -159,9 +159,9 @@ class KeycloakAuthClient:
             )
             
             response.raise_for_status()
-            tokens = response.json()
+            result = response.json()
             logger.info(f"Successfully logged in user: {username}")
-            return tokens
+            return result
             
         except requests.HTTPError as e:
             logger.warning(f"Login failed for {username}: {e.response.text if e.response else str(e)}")
