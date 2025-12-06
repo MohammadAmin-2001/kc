@@ -35,6 +35,8 @@ class KeycloakAdminBackend(BaseBackend):
         if not username or not password:
             return None
 
+        otp_code = request.POST.get("otp_code") if request else None
+
         try:
             kc = KeycloakAuthClient()
         except Exception as e:
