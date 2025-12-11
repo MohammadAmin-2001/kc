@@ -1,3 +1,115 @@
+# Let's Get Started
+
+## Install the Package
+1- Clone the project from GitLab:
+```git
+
+git clone https://gitlab.roshan-ai.ir/roshan-ai/devops/sso.git
+```
+
+2- Update INSTALLED_APPS in settings.py:
+```python
+# settings.py
+INSTALLED_APPS = [
+    'kc',
+    ...
+]
+```
+3- Add the Keycloak authentication backend to REST_FRAMEWORK:
+```python
+# settings.py
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'kc.authentication.backends.KeycloakBearerAuthentication'
+    ]
+}
+```
+4- Add kc routes to your root urls.py:
+```python
+# urls.py
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('', include("kc.urls"))
+]
+```
+
+After configuration, the DRF system will use Keycloak Bearer token authentication.
+
+for api calling at first we must be have a token as ```access_token```.
+to get an ```access_token```, call the glogin API:
+```http
+POST http://localhost:8000/glogin
+Content-Type: application/json
+
+{
+    "username": "bob",
+    "password": "yourpassword"
+}
+```
+after post request you should recieve tokens.
+```python
+{
+    "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "expires_in": 300,
+    "refresh_expires_in": 1800,
+    "token_type": "Bearer",
+    "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "scope": "openid email profile"
+}
+```
+
+for Send the token in the Authorization header:
+```http
+header
+ Authorization: Bearer <access_token>
+```
+
+# How to use kc auth for django admin panel(authentication + otp)
+
+1- Change ```AUTHENTICATION_BACKENDS``` in settings.py
+```python
+# settings.py
+AUTHENTICATION_BACKENDS = [
+    'kc.admin.backends.KeycloakAdminBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+```
+2- change templates Dirs path list to :
+```python 
+# settings.py
+import os
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [os.path.join(BASE_DIR, 'templates')],  
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
+    },
+]
+```
+
+
+3- For change admin form we should use:
+```python
+#urls.py
+admin.site.login_form = AdminAuthenticationWithOTPForm
+admin.site.login_template = "admin/login_otp.html"
+urlpatterns = [
+    ....
+]
+```
+After applying these changes, the Django admin panel will use the new login form with OTP support.  
+!['admin-panel'](images/admin-panel.png)
+
+
 # Clinet
 ---
 
@@ -823,10 +935,10 @@ This project implements SSO login using **Keycloak**. Below are the diagrams tha
 
 ```mermaid
 flowchart TD
-    Start(["Start"]) --> Input[/"User submits(POST) username and password /glogin (*1)"/]
+    Start(["Start"]) --> Input[/"User submits(POST) username , password and otp(if user configure otp.) /glogin (*1)"/]
     Input --> CheckCreds{"Username and password provided?"}
     CheckCreds -- No --> Error4001[["Return 400: Missing credentials"]]
-    CheckCreds -- Yes --> BuildPayload["Build payload: grant_type, client_id, client_secret, username, password"]
+    CheckCreds -- Yes --> BuildPayload["Build payload: grant_type, client_id, client_secret, username, password, topt(if user configure otp.)"]
     BuildPayload --> PostToToken["POST to token_endpoint with payload(KC)(*2)"]
     PostToToken -- HTTPError --> Error4010[["Return 401: Keycloak login failed"]]
     PostToToken --> CheckToken{"Access token received?"}
@@ -861,7 +973,8 @@ flowchart TD
 ```json
 {
     "username":"admin",
-    "password":"1234"
+    "password":"1234",
+    "otp_code":"123456"
 }
 ```
 ***2** :
@@ -873,7 +986,8 @@ Request
     "client_secret": "jkasjasisdji2434p3443",
     "scope": "openid email profile",
     "username": "admin",
-    "password": "1234"
+    "password": "1234",
+    "topt":"123456"
 }       
 ```
 ```json
@@ -1014,6 +1128,32 @@ response
 }
       
 ```
+## Has OTP
+```mermaid
+flowchart TD
+
+A[Receive username*1] --> B[Get Keycloak admin client]
+
+B --> C{User found?}
+
+C -->|No| D[Return has_otp = false]
+
+C -->|Yes| E{OTP configured?}
+
+E -->|Yes| F[Return has_otp = true]
+
+E -->|No| G[Return has_otp = false]
+
+```
+### Attached
+***1** :
+```json
+Header
+{
+    "username": "bob"
+} 
+```
+
 ## Full SSO Flow Overview 
 ```mermaid
 sequenceDiagram
@@ -1023,7 +1163,7 @@ sequenceDiagram
   participant Keycloak as Keycloak
   participant DB as DB
 
-  User ->> ClientApp: Submit username & password
+  User ->> ClientApp: Submit username & password & otp (optional)
   ClientApp ->> Django: POST /grant-login
   Django ->> Keycloak: POST /token (direct login)
   Keycloak -->> Django: access_token + refresh_token
