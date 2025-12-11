@@ -159,9 +159,9 @@ class KeycloakAuthClient:
             )
             
             response.raise_for_status()
-            tokens = response.json()
+            result = response.json()
             logger.info(f"Successfully logged in user: {username}")
-            return tokens
+            return result
             
         except requests.HTTPError as e:
             logger.warning(f"Login failed for {username}: {e.response.text if e.response else str(e)}")
@@ -206,45 +206,7 @@ class KeycloakAuthClient:
         except requests.RequestException as e:
             logger.error(f"Connection error during user info retrieval: {str(e)}")
             raise KeycloakConnectionError(f"Failed to connect to Keycloak: {str(e)}")
-    
-    
-    def get_user_info(self, access_token: str) -> Dict:
-        """
-        Fetch user information using access token.
-        
-        Args:
-            access_token: Valid access token
             
-        Returns:
-            Dict with user attributes (sub, email, name, etc.)
-            
-        Raises:
-            KeycloakAuthenticationError: If token is invalid
-            KeycloakConnectionError: If connection fails
-        """
-        headers = {"Authorization": f"Bearer {access_token}"}
-        
-        try:
-            logger.debug("Fetching user info from Keycloak")
-            response = requests.get(
-                self.userinfo_endpoint,
-                headers=headers,
-                timeout=self.timeout,
-                verify=self.config.VERIFY_CONNECTION
-            )
-            response.raise_for_status()
-            
-            user_info = response.json()
-            logger.debug(f"Retrieved user info for sub: {user_info.get('sub')}")
-            return user_info
-            
-        except requests.HTTPError as e:
-            logger.error(f"User info request failed: {e.response.text if e.response else str(e)}")
-            raise KeycloakAuthenticationError("Invalid or expired token")
-        except requests.RequestException as e:
-            logger.error(f"Connection error during user info retrieval: {str(e)}")
-            raise KeycloakConnectionError(f"Failed to connect to Keycloak: {str(e)}")
-    
     def refresh_token(self, refresh_token: str) -> Dict:
         """
         Get new access token using refresh token.
