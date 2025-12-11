@@ -69,13 +69,13 @@ class LoginView(APIView):
         keycloak = get_keycloak_client()
         try:
             # Attempt Keycloak login
-            tokens = keycloak.direct_login(username=username, password=password,totp=otp_code)
-            access_token = tokens.get("access_token")
+            result = keycloak.direct_login(username=username, password=password,totp=otp_code)
+            access_token = result.get("access_token")
             if not access_token:
                 logger.error("Access token not received from Keycloak")
                 return Response(
-                    {"error": "Access token not received."},
-                    status=status.HTTP_401_UNAUTHORIZED
+                    {"error": "Access token not received." , "detail": f"{result.get('error_description')}"},
+                status=status.HTTP_401_UNAUTHORIZED
                 )
                 
         except KeycloakAuthenticationError as e:
@@ -134,7 +134,7 @@ class LoginView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-        return Response(tokens, status=status.HTTP_200_OK)
+        return Response(result, status=status.HTTP_200_OK)
 
 
 class LogoutView(APIView):

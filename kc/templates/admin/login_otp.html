@@ -1,0 +1,42 @@
+{% extends "admin/login.html" %}
+
+{% block content %}
+  <div id="content-main">
+
+    {% if form.errors %}
+      <p class="errornote">Authentication Failed!</p>
+    {% endif %}
+    {% if form.non_field_errors %}
+      <p class="errornote">Please enter a correct username and password. If you have enabled OTP, ensure that you also enter the correct OTP code.</p>
+    {% endif %}
+
+    <form action="{% url 'admin:login' %}" method="post" id="login-form">
+      {% csrf_token %}
+
+      <div class="form-row">
+        {{ form.username.label_tag }}
+        {{ form.username }}
+      </div>
+
+      <div class="form-row">
+        {{ form.password.label_tag }}
+        {{ form.password }}
+      </div>
+
+      <div class="form-row">
+        {{ form.otp_code.label_tag }}
+        {{ form.otp_code }}
+
+        {% if form.otp_code.help_text %}
+          <p class="help">{{ form.otp_code.help_text }}</p>
+        {% endif %}
+      </div>
+
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="submit-row">
+        <input type="submit" value="Log in">
+      </div>
+
+    </form>
+  </div>
+{% endblock %}
