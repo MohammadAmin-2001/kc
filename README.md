@@ -29,7 +29,7 @@ REST_FRAMEWORK = {
 # urls.py
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', include("kc.urls"))
+    path('auth', include("kc.urls"))
 ]
 ```
 
