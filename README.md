@@ -43,7 +43,8 @@ Content-Type: application/json
 
 {
     "username": "bob",
-    "password": "yourpassword"
+    "password": "yourpassword",
+    "otp_code": "123456" # optional
 }
 ```
 after post request you should recieve tokens.
