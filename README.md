@@ -101,6 +101,7 @@ TEMPLATES = [
 3- For change admin form we should use:
 ```python
 #urls.py
+from kc.admin.forms import AdminAuthenticationWithOTPForm
 admin.site.login_form = AdminAuthenticationWithOTPForm
 admin.site.login_template = "admin/login_otp.html"
 urlpatterns = [
