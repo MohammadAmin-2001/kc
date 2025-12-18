@@ -1,7 +1,7 @@
 from django.contrib.auth.backends import BaseBackend
 from django.contrib.auth import get_user_model
 import logging
-
+import os 
 
 from ..authentication.clients import KeycloakAuthClient
 from ..authentication.services import UserAuthService
@@ -63,9 +63,10 @@ class KeycloakAdminBackend(BaseBackend):
         groups = user_info.get("groups", [])
         if not isinstance(groups, (list, tuple)):
             groups = []
-
-        if "admin" not in groups:
-            logger.info("User %s is not in 'admin' group: %s", username, groups)
+        
+        admin_group_name = os.getenv("KC_ADMIN_GROUP_NAME",'admin')
+        if  admin_group_name not in groups:
+            logger.info("User %s is not in %s group: %s", username, admin_group_name, groups)
             return None
 
         try:
