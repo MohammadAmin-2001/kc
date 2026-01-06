@@ -62,7 +62,7 @@ class KeycloakAdminClient:
         self,
         username: str,
         password: str,
-        email: Optional[str],
+        email: Optional[str]="",
         first_name: str = "",
         last_name: str = "",
         enabled: bool = True,
