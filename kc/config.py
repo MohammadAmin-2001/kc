@@ -124,6 +124,10 @@ class KeycloakConfig:
     def CERT_ENDPOINT(self) -> str:
         return f"{self.ISSUER}/protocol/openid-connect/certs"
     
+    @property
+    def INSPECT_ENDPOINT(self) -> str:
+        return f"{self.ISSUER}/protocol/openid-connect/token/introspect"
+    
     # Timeout Configuration
     @property
     def REQUEST_TIMEOUT(self) -> int:
