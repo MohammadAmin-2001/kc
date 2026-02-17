@@ -98,6 +98,15 @@ class KeycloakConfig:
             getenv('KC_ADMIN_CLIENT_ID', 'admin-cli')
         )
     
+    @property
+    def SESSION_IP_CONSISTENCY_CHECK(self) -> str:
+        """Check session ip  with Request ip are same or not"""
+        return getattr(
+            settings,
+            'KEYCLOAK_SESSION_IP_CONSISTENCY_CHECK',
+            getenv('KC_SESSION_IP_CONSISTENCY_CHECK', "false").lower() in ['1','true','yes']
+        )
+    
     # Computed Properties
     @property
     def ISSUER(self) -> str:
