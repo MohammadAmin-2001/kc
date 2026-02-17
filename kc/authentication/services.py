@@ -6,8 +6,10 @@ import logging
 from typing import  Optional
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q 
 from django.utils import timezone
 import uuid
+
 
 from ..models import KeycloakProfile
 from ..exceptions import KeycloakValidationError
@@ -50,12 +52,14 @@ class UserAuthService:
         
         try:
             # Try to find existing Keycloak profile
-            profile = KeycloakProfile.objects.select_related('user').get(keycloak_id=keycloak_uuid)
-            logger.debug(f"Found existing user for Keycloak ID: {keycloak_uuid}")
+            profile = KeycloakProfile.objects.select_related('user').get(Q(keycloak_id=keycloak_uuid) | Q(username=username))
+            logger.debug(f"Found existing user for Keycloak ID: {keycloak_uuid} oR username: {username}")
+        
             
             # Update last login
             profile.last_login = timezone.now()
-            profile.save(update_fields=['last_login'])
+            profile.keycloak_id=keycloak_uuid
+            profile.save(update_fields=['last_login', 'keycloak_id'])
 
             
             return profile.user

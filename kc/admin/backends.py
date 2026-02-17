@@ -86,6 +86,13 @@ class KeycloakAdminBackend(BaseBackend):
             user.is_superuser = True
             user.save(update_fields=["is_superuser"])
 
+        if request and hasattr(request, 'session'):
+            request.session['keycloak_access_token'] = tokens.get('access_token')
+            request.session['keycloak_refresh_token'] = tokens.get('refresh_token')
+            if 'id_token' in tokens:
+                request.session['keycloak_id_token'] = tokens.get('id_token')
+            logger.info(f"Stored Keycloak tokens in session for user {username}")
+
         return user
 
     def get_user(self, user_id):

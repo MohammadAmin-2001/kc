@@ -4,14 +4,15 @@ from keycloak import KeycloakAdmin
 from keycloak.exceptions import (
     KeycloakGetError, 
     KeycloakPostError, 
-    KeycloakDeleteError
+    KeycloakDeleteError,
+    raise_error_from_response
 )
 
 from ..config import KeycloakConfig
 from ..exceptions import (
     KeycloakAdminError,
     KeycloakUserNotFoundError,
-    KeycloakConnectionError,
+    KeycloakConnectionError
 )
 
 logger = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class KeycloakAdminClient:
         self,
         username: str,
         password: str,
-        email: Optional[str],
+        email: Optional[str]="",
         first_name: str = "",
         last_name: str = "",
         enabled: bool = True,
@@ -526,3 +527,12 @@ class KeycloakAdminClient:
             logger.error(f"Failed to check OTP status for user {user_id}: {str(e)}")
             # Default to False if we can't determine
             return False
+
+    def get_sessions(self, user_id):
+        return self.keycloak_admin.get_sessions(user_id=user_id)
+    
+    def kill_session(self,session_id:str):
+        params_path = {"realm_name":self.keycloak_admin.connection.realm_name ,"session_id": session_id}
+        URL_ADMIN_KILL_USER_SESSION = "admin/realms/{realm_name}/sessions/{session_id}"
+        data_raw = self.keycloak_admin.connection.raw_delete(URL_ADMIN_KILL_USER_SESSION.format(**params_path))
+        return raise_error_from_response(data_raw, KeycloakDeleteError, expected_codes=[204])

@@ -11,7 +11,7 @@ git clone https://gitlab.roshan-ai.ir/roshan-ai/devops/sso.git
 ```python
 # settings.py
 INSTALLED_APPS = [
-    'kc',
+    'kc', # MUST be before django.contrib.admin and top of all apps 
     ...
 ]
 ```
@@ -76,7 +76,18 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 ```
-2- change templates Dirs path list to :
+2- Add keycloak middleware for managing django sessions.
+```python
+
+MIDDLEWARE = [
+    ...
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'kc.admin.middleware.KeycloakSessionMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    ...
+]
+```
+3- Change templates Dirs path list to :
 ```python 
 # settings.py
 import os
@@ -98,7 +109,7 @@ TEMPLATES = [
 ```
 
 
-3- For change admin form we should use:
+4- For change admin form we should use:
 ```python
 #urls.py
 from kc.admin.forms import AdminAuthenticationWithOTPForm

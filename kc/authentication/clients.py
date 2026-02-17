@@ -37,6 +37,7 @@ class KeycloakAuthClient:
         self.userinfo_endpoint = self.config.USERINFO_ENDPOINT
         self.logout_endpoint = self.config.LOGOUT_ENDPOINT
         self.cert_endpoint = self.config.CERT_ENDPOINT
+        self.inspect_token = self.config.INSPECT_ENDPOINT
         
         # Client credentials
         self.client_id = self.config.CLIENT_ID
@@ -350,3 +351,68 @@ class KeycloakAuthClient:
         except requests.RequestException as e:
             logger.error(f"Failed to fetch JWKS: {str(e)}")
             raise KeycloakConnectionError(f"Failed to connect to Keycloak: {str(e)}")
+    
+    def introspect_token(self, token: str, token_type_hint: str = "refresh_token") -> Dict:
+        """
+        Introspect a token to check if it's active and get metadata.
+        
+        Args:
+            token: Token to introspect (refresh_token or access_token)
+            token_type_hint: Type of token ("refresh_token" or "access_token")
+            
+        Returns:
+            Dict with token info including 'active' boolean
+            Example: {'active': True, 'exp': 1234567890, 'sub': 'user-id', ...}
+            
+        Raises:
+            KeycloakAuthenticationError: If introspection fails
+            KeycloakConnectionError: If connection fails
+        """
+        payload = {
+            "token": token,
+            "token_type_hint": token_type_hint
+        }
+        
+        auth = (self.client_id, self.client_secret)
+        
+        try:
+            logger.debug(f"Introspecting {token_type_hint}")
+            response = requests.post(
+                self.inspect_token,
+                data=payload,
+                auth=auth,
+                timeout=self.timeout,
+                verify=self.config.VERIFY_CONNECTION
+            )
+            response.raise_for_status()
+            
+            info = response.json()
+            is_active = info.get('active', False)
+            logger.info(f"Token introspection result: active={is_active}")
+            return info
+            
+        except requests.HTTPError as e:
+            logger.error(f"Token introspection failed: {e.response.text if e.response else str(e)}")
+            raise KeycloakAuthenticationError("Token introspection failed")
+        except requests.RequestException as e:
+            logger.error(f"Connection error during token introspection: {str(e)}")
+            raise KeycloakConnectionError(f"Failed to connect to Keycloak: {str(e)}")
+    
+    def is_token_active(self, token: str, token_type_hint: str = "refresh_token") -> bool:
+        """
+        Check if a token is still active in Keycloak.
+        
+        Args:
+            token: Token to check
+            token_type_hint: Type of token ("refresh_token" or "access_token")
+            
+        Returns:
+            True if token is active, False otherwise
+        """
+        try:
+            info = self.introspect_token(token, token_type_hint)
+            return info.get('active', False)
+        except Exception as e:
+            logger.warning(f"Token active check failed: {str(e)}")
+            return False
+    
